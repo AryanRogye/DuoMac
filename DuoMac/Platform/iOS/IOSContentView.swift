@@ -154,8 +154,12 @@ struct IOSContentView: View {
             GeometryReader { geo in
                 let regions = geo.reservedRegions(kind: .division)
                 ZStack {
-                    VideoDisplayView { receiver in
-                        vm.receiver = receiver
+                    VideoDisplayView(
+                        synchronizer: vm.synchronizer,
+                        audioRenderer: vm.audioRenderer
+                    ) { videoReceiver, audioReceiver in
+                        vm.videoReceiver = videoReceiver
+                        vm.audioReceiver = audioReceiver
                     }
 
                     if !vm.isConnected {
@@ -202,12 +206,29 @@ struct IOSContentView: View {
                             width: duoLayout.keyboardContentWidth(for: geo),
                             height: duoLayout.keyboardContentHeight(for: geo, regions: regions)
                         )
+                        .overlay(alignment: .bottom) {
+                            VStack {
+                                Text("Video Status: \(vm.videoStatus)")
+                                Text("Audio Status: \(vm.audioStatus)")
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.bottom)
+                        }
                         .offset(
                             x: duoLayout.keyboardContentLeadingOffset(for: geo),
                             y: duoLayout.topKeyboardContentOffset(for: geo, regions: regions)
                         )
                 }
             }
+        }
+        .task {
+            vm.setupAudio()
+        }
+        .alert(isPresented: $vm.showError) {
+            Alert(
+                title: Text("Error"),
+                message: Text("\(vm.error, default: "Unknown Error")")
+            )
         }
         .onGeometryChange(for: Bool.self) { geometry in
             geometry.size.width > geometry.size.height
@@ -235,30 +256,74 @@ struct IOSContentView: View {
 final class ViewModel {
 
     let client = WebSocketClient()
-    var status: String = ""
+
+    let audioDecoder = AudioDecoder()
+
+    var videoStatus: String = ""
+    var audioStatus: String = ""
     var stringStatus: String = ""
 
-    var receiver: AVSampleBufferVideoRenderer.Receiver?
+    let synchronizer = AVSampleBufferRenderSynchronizer()
+    let audioRenderer = AVSampleBufferAudioRenderer()
+
+    var videoReceiver: AVSampleBufferVideoRenderer.Receiver?
+    var audioReceiver: AVSampleBufferAudioRenderer.Receiver?
 
     var serverError: String? = nil
+    var timeStartAt: CMTime?
+
+    var error: String?
+    var showError: Bool = false
 
     var isConnected: Bool {
         client.isConnected
     }
 
+    private var nextAudioPTS: CMTime?
+
     init() {
+        self.synchronizer.delaysRateChangeUntilHasSufficientMediaData = false
+
         self.client.onDisconnect = { disconnectStatus in
             self.serverError = disconnectStatus
             self.disconnect()
         }
         self.client.onMessage = { info in
-            guard let receiver = self.receiver else { return }
+            guard let videoReceiver = self.videoReceiver else { return }
+            guard let audioReceiver = self.audioReceiver else { return }
             guard let type = info else { return }
 
             switch type {
-            case .video(let buffer):
-                let result = receiver.enqueueImmediately(buffer)
-                self.status = "Enqueue Result: \(result)"
+            case .video(let buffer, let time):
+
+                self.setSynchronizerRate(time)
+
+                let result = videoReceiver.enqueueImmediately(buffer)
+                self.videoStatus = "Video Enqueue Result: \(result) At Time: \(time.formattedTime)"
+
+            case .audio(let audioData, let cookie, let time):
+
+                self.setSynchronizerRate(time)
+
+                guard let pcmBuffer = self.audioDecoder.decode(withCookie: cookie, audio: audioData) else {
+                    return
+                }
+
+                let pts = self.nextAudioPTS ?? time
+
+                self.nextAudioPTS = pts + CMTime(
+                    value: CMTimeValue(pcmBuffer.frameLength),
+                    timescale: CMTimeScale(pcmBuffer.format.sampleRate)
+                )
+
+                guard let sampleBuffer = pcmBuffer.toCMSampleBuffer(at: pts) else {
+                    return
+                }
+
+                let result = audioReceiver.enqueueImmediately(CMReadySampleBuffer(unsafeBuffer: sampleBuffer))
+
+                self.audioStatus = "Audio Enqueue Result: \(result) At Time \(time.formattedTime)"
+
             case .string(let string):
                 self.stringStatus = "Test String: \(string)"
             case .keyboard:
@@ -271,6 +336,39 @@ final class ViewModel {
         client.send(Array(keys))
     }
 
+    func setSynchronizerRate(_ time: CMTime) {
+        if self.timeStartAt == nil {
+            self.timeStartAt = time
+
+            let hostTime = CMClockGetTime(CMClockGetHostTimeClock())
+
+            let startTime = CMTimeAdd(
+                hostTime,
+                CMTime(value: 100, timescale: 1000)
+            )
+
+            synchronizer.setRate(
+                1.0,
+                time: time,
+                atHostTime: startTime
+            )
+        }
+    }
+
+    func setupAudio() {
+        Task.detached {
+            do {
+                try AVAudioSession.sharedInstance().setCategory(.playback)
+                try AVAudioSession.sharedInstance().setActive(true)
+            } catch {
+                Task { @MainActor in
+                    self.error = error.localizedDescription
+                    self.showError = true
+                }
+            }
+        }
+    }
+
     func connect() {
         self.serverError = nil
 
@@ -280,10 +378,13 @@ final class ViewModel {
     }
 
     func disconnect() {
+        self.timeStartAt = nil
+        self.nextAudioPTS = nil
         client.disconnect()
 
         Task {
-            await receiver?.flush(removingDisplayedImage: true)
+            await videoReceiver?.flush(removingDisplayedImage: true)
+            audioReceiver?.flush()
         }
     }
 

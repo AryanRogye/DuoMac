@@ -117,9 +117,6 @@ struct KeyboardView: View {
 
             }
         }
-        .overlay(alignment: .bottomLeading) {
-            Text("Held Keys: \(heldKeys.map(\.name).joined(separator: ", "))")
-        }
     }
 }
 

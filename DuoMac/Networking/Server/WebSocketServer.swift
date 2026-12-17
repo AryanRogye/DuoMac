@@ -8,6 +8,7 @@
 import Foundation
 import Network
 import CoreMedia
+import AVFoundation
 
 enum WebSocketServerError: LocalizedError {
     case cantCreatePort
@@ -196,12 +197,25 @@ extension WebSocketServer {
         self.send(packet: packet, to: client, withIdentifier: "string")
     }
 
-    public func sendVideo(_ data: Data, formatDescription: CMFormatDescription) {
+    public func sendAudio(_ data: Data, withCookie cookie: Data, withTime time: CMTime) {
+        guard let client else { return }
+
+        let packet = AudioPacketEncoder.encode(
+            data,
+            withMagicCookie: cookie,
+            withTime: time
+        )
+
+        self.send(packet: packet, to: client, withIdentifier: "audio")
+    }
+
+    public func sendVideo(_ data: Data, formatDescription: CMFormatDescription, withTime time: CMTime) {
         guard let client else { return }
 
         guard let packet = VideoPacketEncoder.encode(
             data,
-            withFormatDescription: formatDescription
+            withFormatDescription: formatDescription,
+            withTime: time
         ) else {
             return
         }
@@ -257,6 +271,8 @@ extension WebSocketServer {
 
         switch packetType {
         case .video:
+            return
+        case .audio:
             return
         case .string:
             return

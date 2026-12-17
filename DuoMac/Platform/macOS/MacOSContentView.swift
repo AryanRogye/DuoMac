@@ -94,7 +94,8 @@ final class ViewModel {
     var recordingTask: Task<Void, Never>?
 
     /// Encoder
-    let encoder = VideoEncoder()
+    let videoEncoder = VideoEncoder()
+    let audioEncoder = AudioEncoder()
 
     /// Server
     let server = WebSocketServer()
@@ -107,6 +108,7 @@ final class ViewModel {
 
     let ciContext = CIContext()
     var image: CGImage?
+
 
     /// Keyboard Properties
     private let keyboardInjector = KeyboardInjector()
@@ -121,13 +123,34 @@ final class ViewModel {
             guard sample.shouldAppend,
                   let pixelBuffer = CMSampleBufferGetImageBuffer(sample.buffer) else { return }
 
-            self.encoder.encode(sampleBuffer: buffer) { data, formatDescription in
-                self.server.sendVideo(data, formatDescription: formatDescription)
+            let now = CMClock.hostTimeClock.time
+
+            self.videoEncoder.encode(sampleBuffer: buffer) { data, formatDescription in
+                self.server.sendVideo(data, formatDescription: formatDescription, withTime: now)
             }
 
             let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
             self.image = self.ciContext.createCGImage(ciImage, from: ciImage.extent)
         }
+        recorder.onAudioFrame = { sample in
+            let buffer: CMSampleBuffer = sample.buffer
+
+            guard sample.shouldAppend else { return }
+
+            guard let format = AudioEncoder.getFormat(from: buffer) else {
+                return
+            }
+
+            let now = CMClock.hostTimeClock.time
+            guard let (data, cookie) = self.audioEncoder.encode(
+                buffer,
+                usingFormat: format
+            ) else {
+                return
+            }
+            self.server.sendAudio(data, withCookie: cookie, withTime: now)
+        }
+
         server.onKeys = { keys in
             self.handleKeyboardState(Set(keys))
         }
@@ -158,7 +181,9 @@ final class ViewModel {
         recordingTask = Task {
             defer { recordingTask = nil }
             do {
-                try await recorder.startRecordingMainDisplay()
+                try await recorder.startRecordingMainDisplay(
+                    capturesAudio: true
+                )
                 isRecording = true
             } catch {
                 self.error = error.localizedDescription

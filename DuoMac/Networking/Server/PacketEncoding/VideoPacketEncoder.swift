@@ -9,7 +9,11 @@ import Foundation
 import CoreMedia
 
 enum VideoPacketEncoder {
-    public static func encode(_ data: Data, withFormatDescription formatDescription: CMFormatDescription) -> Data? {
+    public static func encode(
+        _ data: Data,
+        withFormatDescription formatDescription: CMFormatDescription,
+        withTime time: CMTime
+    ) -> Data? {
 
         /// SPS is at index 0
         guard let sps = getParameterSet(formatDescription, index: 0) else {
@@ -20,8 +24,8 @@ enum VideoPacketEncoder {
             return nil
         }
 
-        /// [PacketType] [SPS Size] [SPS] [PPS Size] [PPS] [Data]
-        ///   1 Byte      4 bytes          4 bytes           remaining
+        /// [PacketType] [SPS Size] [SPS] [PPS Size] [PPS] [Time]    [Data]
+        ///   1 Byte      4 bytes          4 bytes         24 Bytes  remaining
         var packet = Data()
 
         packet.append(PacketType.video.rawValue)
@@ -38,6 +42,7 @@ enum VideoPacketEncoder {
             packet.append(contentsOf: $0)
         }
         packet.append(pps)
+        packet.append(time.toData())
         packet.append(data)
 
         return packet

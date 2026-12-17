@@ -12,17 +12,24 @@ import AVFoundation
 
 struct VideoDisplayView: UIViewRepresentable {
 
-    let onLayerReady: (AVSampleBufferVideoRenderer.Receiver) -> Void
-    let synchronizer = AVSampleBufferRenderSynchronizer()
+    let synchronizer: AVSampleBufferRenderSynchronizer
+    let audioRenderer: AVSampleBufferAudioRenderer
+
+    let onLayerReady: (AVSampleBufferVideoRenderer.Receiver, AVSampleBufferAudioRenderer.Receiver) -> Void
 
     func makeUIView(context: Context) -> VideoView {
         let view = VideoView()
 
         view.displayLayer.videoGravity = .resizeAspect
 
-        let receiver = synchronizer.sampleBufferReceiver(adding: view.displayLayer.sampleBufferRenderer)
+        let receiver = synchronizer.sampleBufferReceiver(
+            adding: view.displayLayer.sampleBufferRenderer
+        )
+        let audioReceiver = synchronizer.sampleBufferReceiver(
+            adding: audioRenderer
+        )
 
-        onLayerReady(receiver)
+        onLayerReady(receiver, audioReceiver)
 
         return view
     }

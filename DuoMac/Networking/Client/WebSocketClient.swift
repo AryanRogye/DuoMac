@@ -119,8 +119,16 @@ extension WebSocketClient {
 
         /// Decode Video
         case .video:
-            guard let buffer = VideoPacketHandler.getVideoBuffer(from: &data) else { return nil }
-            return .video(buffer)
+            guard let result = VideoPacketHandler.getVideoBuffer(from: &data) else {
+                return nil
+            }
+            return .video(result.buffer, result.time)
+        /// Decode Audio
+        case .audio:
+            guard let result = AudioPacketHandler.getAudioBuffer(from: &data) else {
+                return nil
+            }
+            return .audio(result.data, result.cookie, result.time)
         /// Decode String
         case .string:
             guard let string = StringPacketHandler.getStringBuffer(from: &data) else { return nil }
