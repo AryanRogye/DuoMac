@@ -18,29 +18,48 @@ struct MacOSContentView: View {
     @State private var vm = ViewModel()
 
     var body: some View {
-        VStack {
-            if let image = vm.image {
-                Image(decorative: image, scale: 1.0)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 300, height: 300)
-            }
-            ForEach(Array(vm.heldKeys), id: \.self) { key in
-                Text(key.name)
+        Form {
+            Section("Status") {
+                HStack {
+                    Text("Server")
+                    Spacer()
+                    Text(vm.server.isServerStarted ? "Started" : "Not Started")
+                }
+                if let serverState = vm.serverState {
+                    HStack {
+                        Text("Server State")
+                        Spacer()
+                        Text(serverState.rawValue)
+                    }
+                }
+                HStack {
+                    Text("Client Connected")
+                    Spacer()
+                    Text(vm.server.isClientConnected ? "True" : "False")
+                }
             }
         }
+        .formStyle(.grouped)
         .onDisappear {
             vm.stop()
         }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                if vm.isRecording {
-                    Button {
-                        vm.sendTest()
-                    } label: {
-                        Text("Send Test")
+            ToolbarItem(placement: .primaryAction) {
+                if vm.server.isClientConnected {
+                    Button{} label: {
+                        Image(systemName: "person.crop.circle.badge.checkmark")
                     }
                 }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                if vm.server.isServerStarted {
+                    Button{} label: {
+                        Image(systemName: "checkmark.icloud")
+                    }
+                }
+            }
+            ToolbarSpacer(.fixed)
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     if vm.isRecording {
                         vm.stop()
@@ -54,6 +73,13 @@ struct MacOSContentView: View {
                     )
                 }
             }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: NSApplication.willTerminateNotification
+            )
+        ) { _ in
+            vm.server.stop()
         }
     }
 }
@@ -72,6 +98,8 @@ final class ViewModel {
 
     /// Server
     let server = WebSocketServer()
+    var clientState: WebSocketClientState?
+    var serverState: WebSocketServerState?
 
     /// Error Properites
     var error: String?
@@ -103,6 +131,12 @@ final class ViewModel {
         server.onKeys = { keys in
             self.handleKeyboardState(Set(keys))
         }
+        server.clientConnectionStatus = { status in
+            self.clientState = status
+        }
+        server.serverConnectionStatus = { status in
+            self.serverState = status
+        }
     }
 
     public func sendTest() {
@@ -114,7 +148,7 @@ final class ViewModel {
         guard recordingTask == nil else { return }
 
         do {
-            try server.start()
+            try server.start(port: 8089)
         } catch {
             self.error = error.localizedDescription
             self.showError = true
@@ -148,17 +182,15 @@ final class ViewModel {
         let pressed = incomingKeys.subtracting(heldKeys)
         let released = heldKeys.subtracting(incomingKeys)
 
-        // Release ordinary keys before modifiers.
+        /// Release ordinary keys before modifiers.
         for key in released.sorted(by: { $0.modifierFlag == nil && $1.modifierFlag != nil }) {
             heldKeys.remove(key)
-            print("Released: \(key.name)")
             keyboardInjector.keyUp(key.cgEventKey, flags: heldModifierFlags)
         }
 
-        // Press modifiers before ordinary keys when both arrive together.
+        /// Press modifiers before ordinary keys when both arrive together.
         for key in pressed.sorted(by: { $0.modifierFlag != nil && $1.modifierFlag == nil }) {
             heldKeys.insert(key)
-            print("Pressed: \(key.name)")
             keyboardInjector.keyDown(key.cgEventKey, flags: heldModifierFlags)
         }
     }

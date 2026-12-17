@@ -9,13 +9,78 @@ import Foundation
 import Network
 import CoreMedia
 
+enum WebSocketServerError: LocalizedError {
+    case cantCreatePort
+
+    var errorDescription: String? {
+        switch self {
+        case .cantCreatePort:
+            "Cant Create Port"
+        }
+    }
+}
+
+enum WebSocketClientState {
+    case ready
+    case failed(String)
+    case cancelled
+    case preparing
+
+    var rawValue: String {
+        switch self {
+        case .ready:
+            "Ready"
+        case .failed(let string):
+            "Failed: \(string)"
+        case .cancelled:
+            "Cancelled"
+        case .preparing:
+            "Preparing"
+        }
+    }
+}
+
+enum WebSocketServerState {
+    case listening
+    case failed(String)
+    case cancelled
+
+    var rawValue: String {
+        switch self {
+        case .listening:
+            "Listening"
+        case .failed(let string):
+            "Failed: \(string)"
+        case .cancelled:
+            "Cancelled"
+        }
+    }
+}
+
+@Observable
 final class WebSocketServer {
 
-    let parameters = NWParameters.tcp
-    let websocketOptions = NWProtocolWebSocket.Options()
-    var listener: NWListener?
+    private let parameters = NWParameters.tcp
+    private let websocketOptions = NWProtocolWebSocket.Options()
+    private var listener: NWListener?
     private var client: NWConnection?
-    var onKeys: (([KeyboardKey]) -> Void)?
+
+    /// Keys that got pressed
+    public var onKeys: (([KeyboardKey]) -> Void)?
+
+    /// Connection Status
+    public var clientConnectionStatus: ((WebSocketClientState) -> Void)?
+
+    /// Server Status
+    public var serverConnectionStatus: ((WebSocketServerState) -> Void)?
+
+    /// If Server is started
+    public var isServerStarted: Bool {
+        listener?.state == .ready
+    }
+
+    /// If Client is connected
+    public private(set) var isClientConnected = false
 
     init() {
         websocketOptions.autoReplyPing = true
@@ -25,6 +90,88 @@ final class WebSocketServer {
 
     deinit {
         stop()
+    }
+}
+
+// MARK: - Start/Stop
+extension WebSocketServer {
+
+    public func start(port: UInt16) throws {
+
+        /// we create the port configuration
+        guard let p = NWEndpoint.Port(rawValue: port) else {
+            throw WebSocketServerError.cantCreatePort
+        }
+
+        let listener = try NWListener(
+            using: parameters,
+            on: p
+        )
+
+        /// Connection for client to come
+        listener.newConnectionHandler = { [weak self] connection in
+            guard let self else {
+                connection.cancel()
+                return
+            }
+
+            /// assign the client connected
+            self.client = connection
+
+            /// connection's handler
+            connection.stateUpdateHandler = { [weak self, weak connection] state in
+                guard let self, let connection else { return }
+                switch state {
+                case .ready:
+                    self.clientConnectionStatus?(.ready)
+                    self.isClientConnected = true
+                    self.receive(from: connection)
+
+                case .failed(let error):
+                    self.clientConnectionStatus?(.failed(error.localizedDescription))
+                    self.isClientConnected = false
+                    connection.cancel()
+
+                case .cancelled:
+                    self.clientConnectionStatus?(.cancelled)
+                    if self.client === connection {
+                        self.isClientConnected = false
+                        self.client = nil
+                    }
+                case .preparing:
+                    self.clientConnectionStatus?(.preparing)
+
+                default:
+                    break
+                }
+            }
+
+            connection.start(queue: .main)
+        }
+
+        listener.stateUpdateHandler = { [weak self] state in
+            guard let self else {
+                return
+            }
+
+            switch state {
+            case .ready:
+                self.serverConnectionStatus?(.listening)
+
+            case .failed(let error):
+                self.serverConnectionStatus?(.failed(error.localizedDescription))
+
+            case .cancelled:
+                self.serverConnectionStatus?(.cancelled)
+
+            default:
+                break
+            }
+        }
+
+        listener.start(queue: .main)
+
+        self.listener = listener
     }
 
     public func stop() {
@@ -37,41 +184,55 @@ final class WebSocketServer {
         onKeys?([])
     }
 
-    public func start() throws {
-        listener = try NWListener(
-            using: parameters,
-            on: 8089
+}
+
+// MARK: - Send Messaging
+extension WebSocketServer {
+
+    public func sendTest(string: String) {
+        guard let client else { return }
+
+        let packet = StringPacketEncoding.encode(string: string)
+        self.send(packet: packet, to: client, withIdentifier: "string")
+    }
+
+    public func sendVideo(_ data: Data, formatDescription: CMFormatDescription) {
+        guard let client else { return }
+
+        guard let packet = VideoPacketEncoder.encode(
+            data,
+            withFormatDescription: formatDescription
+        ) else {
+            return
+        }
+
+        self.send(packet: packet, to: client, withIdentifier: "video")
+    }
+
+    private func send(packet: Data, to client: NWConnection, withIdentifier identifer: String) {
+        let metadata = NWProtocolWebSocket.Metadata(opcode: .binary)
+
+        let context = NWConnection.ContentContext(
+            identifier: identifer,
+            metadata: [metadata]
         )
 
-        listener!.newConnectionHandler = { connection in
-            self.client = connection
-            print("New client: \(connection.endpoint)")
-
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    self.receive(from: connection)
-
-                case .failed(let error):
-                    print("Client failed: \(error)")
-
-                case .cancelled:
-                    print("Client disconnected")
-
-                default:
-                    break
+        client.send(
+            content: packet,
+            contentContext: context,
+            isComplete: true,
+            completion: .contentProcessed { error in
+                if let error {
+                    print("Send error: \(error)")
                 }
             }
-
-            connection.start(queue: .main)
-        }
-
-        listener!.stateUpdateHandler = { state in
-            print("Listener state: \(state)")
-        }
-
-        listener!.start(queue: .main)
+        )
     }
+
+}
+
+// MARK: - Client Message Handling
+extension WebSocketServer {
 
     private func receive(from client: NWConnection) {
         client.receiveMessage { [weak self] data, context, isComplete, error in
@@ -119,46 +280,5 @@ final class WebSocketServer {
         /// convert to the packet type
         guard let packetType = PacketType(rawValue: packetTypeRaw) else { return nil }
         return packetType
-    }
-
-
-    public func sendTest(string: String) {
-        guard let client else { return }
-
-        let packet = StringPacketEncoding.encode(string: string)
-        self.send(packet: packet, to: client, withIdentifier: "string")
-    }
-
-    public func sendVideo(_ data: Data, formatDescription: CMFormatDescription) {
-        guard let client else { return }
-
-        guard let packet = VideoPacketEncoder.encode(
-            data,
-            withFormatDescription: formatDescription
-        ) else {
-            return
-        }
-
-        self.send(packet: packet, to: client, withIdentifier: "video")
-    }
-
-    private func send(packet: Data, to client: NWConnection, withIdentifier identifer: String) {
-        let metadata = NWProtocolWebSocket.Metadata(opcode: .binary)
-
-        let context = NWConnection.ContentContext(
-            identifier: identifer,
-            metadata: [metadata]
-        )
-
-        client.send(
-            content: packet,
-            contentContext: context,
-            isComplete: true,
-            completion: .contentProcessed { error in
-                if let error {
-                    print("Send error: \(error)")
-                }
-            }
-        )
     }
 }
