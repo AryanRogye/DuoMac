@@ -28,7 +28,7 @@ enum AudioPacketHandler {
 
         let audioData = data
 
-        return .init(cookie: cookie, time: time, data: data)
+        return .init(cookie: cookie, time: time, data: audioData)
     }
 
 }
