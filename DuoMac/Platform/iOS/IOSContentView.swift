@@ -153,8 +153,29 @@ struct IOSContentView: View {
         VStack {
             GeometryReader { geo in
                 let regions = geo.reservedRegions(kind: .division)
-                VideoDisplayView { receiver in
-                    vm.receiver = receiver
+                ZStack {
+                    VideoDisplayView { receiver in
+                        vm.receiver = receiver
+                    }
+
+                    if !vm.isConnected {
+                        VStack {
+                            Text("Not Connected To Server")
+                                .foregroundStyle(.gray.opacity(0.5))
+                                .font(.body)
+                                .fontWeight(.semibold)
+
+                            if let serverError = vm.serverError {
+                                Text(serverError)
+                                    .foregroundStyle(.gray.opacity(0.4))
+                                    .font(.callout)
+                                    .fontWeight(.semibold)
+                            }
+                        }
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal)
+
+                    }
                 }
                 .frame(
                     width: duoLayout.width(for: geo),
@@ -196,7 +217,11 @@ struct IOSContentView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
-                    vm.connect()
+                    if vm.isConnected {
+                        vm.disconnect()
+                    } else {
+                        vm.connect()
+                    }
                 } label: {
                     Image(systemName: "externaldrive.connected.to.line.below")
                 }
@@ -208,22 +233,25 @@ struct IOSContentView: View {
 @Observable
 @MainActor
 final class ViewModel {
+
     let client = WebSocketClient()
     var status: String = ""
     var stringStatus: String = ""
 
     var receiver: AVSampleBufferVideoRenderer.Receiver?
 
+    var serverError: String? = nil
+
+    var isConnected: Bool {
+        client.isConnected
+    }
+
     init() {
-    }
-
-    func sendKeyboardToServer(keys: Set<KeyboardKey>) {
-        client.send(Array(keys))
-    }
-
-    func connect() {
-        client.onData = { info in
-
+        self.client.onDisconnect = { disconnectStatus in
+            self.serverError = disconnectStatus
+            self.disconnect()
+        }
+        self.client.onMessage = { info in
             guard let receiver = self.receiver else { return }
             guard let type = info else { return }
 
@@ -237,10 +265,26 @@ final class ViewModel {
                 return
             }
         }
+    }
+
+    func sendKeyboardToServer(keys: Set<KeyboardKey>) {
+        client.send(Array(keys))
+    }
+
+    func connect() {
+        self.serverError = nil
 
         client.connect(
             to: URL(string: "ws://192.168.68.131:8089")!
         )
+    }
+
+    func disconnect() {
+        client.disconnect()
+
+        Task {
+            await receiver?.flush(removingDisplayedImage: true)
+        }
     }
 
 }

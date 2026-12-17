@@ -23,6 +23,20 @@ final class WebSocketServer {
             .insert(websocketOptions, at: 0)
     }
 
+    deinit {
+        stop()
+    }
+
+    public func stop() {
+        listener?.cancel()
+        listener = nil
+
+        client?.cancel()
+        client = nil
+
+        onKeys?([])
+    }
+
     public func start() throws {
         listener = try NWListener(
             using: parameters,

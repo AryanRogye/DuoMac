@@ -29,6 +29,9 @@ struct MacOSContentView: View {
                 Text(key.name)
             }
         }
+        .onDisappear {
+            vm.stop()
+        }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if vm.isRecording {
@@ -137,6 +140,7 @@ final class ViewModel {
             await recorder.stopRecording()
             isRecording = false
             self.image = nil
+            server.stop()
         }
     }
 
