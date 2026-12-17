@@ -11,6 +11,7 @@ import SwiftUI
 import SnapCore
 import SnapCoreEngine
 import CoreMedia
+import CoreGraphics
 
 struct MacOSContentView: View {
 
@@ -77,9 +78,13 @@ final class ViewModel {
     var image: CGImage?
 
     /// Keyboard Properties
+    private let keyboardInjector = KeyboardInjector()
     private(set) var heldKeys: Set<KeyboardKey> = []
 
     init() {
+        if !PermissionService.hasAccessibilityPermission {
+            PermissionService.requestAccessibilityPermission()
+        }
         recorder.onScreenFrame = { sample in
             let buffer: CMSampleBuffer = sample.buffer
             guard sample.shouldAppend,
@@ -139,15 +144,40 @@ final class ViewModel {
         let pressed = incomingKeys.subtracting(heldKeys)
         let released = heldKeys.subtracting(incomingKeys)
 
-        for key in pressed {
-            // CGEvent key down
+        // Release ordinary keys before modifiers.
+        for key in released.sorted(by: { $0.modifierFlag == nil && $1.modifierFlag != nil }) {
+            heldKeys.remove(key)
+            print("Released: \(key.name)")
+            keyboardInjector.keyUp(key.cgEventKey, flags: heldModifierFlags)
         }
 
-        for key in released {
-            // CGEvent key up
+        // Press modifiers before ordinary keys when both arrive together.
+        for key in pressed.sorted(by: { $0.modifierFlag != nil && $1.modifierFlag == nil }) {
+            heldKeys.insert(key)
+            print("Pressed: \(key.name)")
+            keyboardInjector.keyDown(key.cgEventKey, flags: heldModifierFlags)
         }
+    }
 
-        heldKeys = incomingKeys
+    private var heldModifierFlags: CGEventFlags {
+        heldKeys.reduce(into: CGEventFlags()) { flags, key in
+            if let modifierFlag = key.modifierFlag {
+                flags.formUnion(modifierFlag)
+            }
+        }
+    }
+}
+
+private extension KeyboardKey {
+    var modifierFlag: CGEventFlags? {
+        switch self {
+        case .leftCommand, .rightCommand: .maskCommand
+        case .leftShift, .rightShift: .maskShift
+        case .leftOption, .rightOption: .maskAlternate
+        case .control: .maskControl
+        case .globe: .maskSecondaryFn
+        default: nil
+        }
     }
 }
 

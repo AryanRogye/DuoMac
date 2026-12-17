@@ -277,6 +277,90 @@ enum KeyboardKey: UInt8 {
         }
     }
 
+    var cgEventKey: UInt16 {
+        switch self {
+        case .escape: 0x35
+        // Function-row positions for keys without a standard virtual key code.
+        case .lowerBrightness: 0x7A // F1
+        case .higherBrightness: 0x78 // F2
+        case .missionControl: 0x63 // F3
+        case .search: 0x76 // F4
+        case .siri: 0x60 // F5
+        case .doNotDisturb: 0x61 // F6
+        case .playbackBack: 0x62 // F7
+        case .playPause: 0x64 // F8
+        case .playbackForward: 0x65 // F9
+        case .mute: 0x4A
+        case .lowerVolume: 0x49
+        case .higherVolume: 0x48
+        case .power: 0x7F // Legacy power key position
+        case .backtick: 0x32
+        case .one: 0x12
+        case .two: 0x13
+        case .three: 0x14
+        case .four: 0x15
+        case .five: 0x17
+        case .six: 0x16
+        case .seven: 0x1A
+        case .eight: 0x1C
+        case .nine: 0x19
+        case .zero: 0x1D
+        case .minus: 0x1B
+        case .equal: 0x18
+        case .delete: 0x33
+        case .tab: 0x30
+        case .q: 0x0C
+        case .w: 0x0D
+        case .e: 0x0E
+        case .r: 0x0F
+        case .t: 0x11
+        case .y: 0x10
+        case .u: 0x20
+        case .i: 0x22
+        case .o: 0x1F
+        case .p: 0x23
+        case .openBracket: 0x21
+        case .closeBracket: 0x1E
+        case .backSlash: 0x2A
+        case .capsLock: 0x39
+        case .a: 0x00
+        case .s: 0x01
+        case .d: 0x02
+        case .f: 0x03
+        case .g: 0x05
+        case .h: 0x04
+        case .j: 0x26
+        case .k: 0x28
+        case .l: 0x25
+        case .semiColon: 0x29
+        case .apostrophe: 0x27
+        case .returnKey: 0x24
+        case .leftShift: 0x38
+        case .z: 0x06
+        case .x: 0x07
+        case .c: 0x08
+        case .v: 0x09
+        case .b: 0x0B
+        case .n: 0x2D
+        case .m: 0x2E
+        case .comma: 0x2B
+        case .period: 0x2F
+        case .forwardSlash: 0x2C
+        case .rightShift: 0x3C
+        case .globe: 0x3F
+        case .control: 0x3B
+        case .leftOption: 0x3A
+        case .leftCommand: 0x37
+        case .space: 0x31
+        case .rightCommand: 0x36
+        case .rightOption: 0x3D
+        case .leftArrow: 0x7B
+        case .rightArrow: 0x7C
+        case .topArrow: 0x7E
+        case .bottomArrow: 0x7D
+        }
+    }
+
     var height: CGFloat { 476 }
     var width: CGFloat {
         switch self {

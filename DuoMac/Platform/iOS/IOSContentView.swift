@@ -149,8 +149,6 @@ struct IOSContentView: View {
         )
     }
 
-    @State private var showMore: Bool = false
-
     var body: some View {
         VStack {
             GeometryReader { geo in
@@ -194,28 +192,6 @@ struct IOSContentView: View {
             geometry.size.width > geometry.size.height
         } action: { isLandscape in
             self.isLandscape = isLandscape
-        }
-        .overlay(alignment: .topLeading) {
-            if showMore {
-                VStack {
-                    Text(duoLayout.label)
-                }
-                .padding()
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 12))
-                .padding()
-                .onTapGesture {
-                    showMore.toggle()
-                }
-            } else {
-                Image(systemName: "textformat.size")
-                    .foregroundStyle(.black)
-                    .padding()
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .padding()
-                    .onTapGesture {
-                        showMore.toggle()
-                    }
-            }
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
