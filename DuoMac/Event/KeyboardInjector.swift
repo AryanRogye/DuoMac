@@ -5,6 +5,8 @@
 //  Created by Aryan Rogye on 12/16/26.
 //
 
+#if os(macOS)
+
 import CoreGraphics
 
 final class KeyboardInjector {
@@ -32,3 +34,5 @@ final class KeyboardInjector {
         event.post(tap: .cghidEventTap)
     }
 }
+
+#endif
