@@ -277,7 +277,7 @@ enum KeyboardKey: UInt8 {
         }
     }
 
-    var height: CGFloat { 462 }
+    var height: CGFloat { 476 }
     var width: CGFloat {
         switch self {
         case .escape: 734

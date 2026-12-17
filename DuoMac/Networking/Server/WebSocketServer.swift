@@ -15,6 +15,7 @@ final class WebSocketServer {
     let websocketOptions = NWProtocolWebSocket.Options()
     var listener: NWListener?
     private var client: NWConnection?
+    var onKeys: (([KeyboardKey]) -> Void)?
 
     init() {
         websocketOptions.autoReplyPing = true
@@ -35,7 +36,7 @@ final class WebSocketServer {
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
-                    print("Client connected!")
+                    self.receive(from: connection)
 
                 case .failed(let error):
                     print("Client failed: \(error)")
@@ -57,6 +58,55 @@ final class WebSocketServer {
 
         listener!.start(queue: .main)
     }
+
+    private func receive(from client: NWConnection) {
+        client.receiveMessage { [weak self] data, context, isComplete, error in
+            if let error {
+                print("Receive error: \(error)")
+                return
+            }
+
+            if let data {
+                self?.handleMessage(data: data)
+            }
+
+            // Listen for the next message
+            self?.receive(from: client)
+        }
+    }
+
+    private func handleMessage(data info: Data) {
+        var data = info
+
+        guard let packetType = Self.getPacketType(from: &data) else { return }
+
+        switch packetType {
+        case .video:
+            return
+        case .string:
+            return
+        case .keyboard:
+            let keys = KeyboardPacketHandler.getKeys(from: &data)
+            self.onKeys?(keys)
+        }
+    }
+
+    /// Packet Type is always the first byte this lets us know what kind of
+    /// data we're getting back
+    private static func getPacketType(from data: inout Data) -> PacketType? {
+
+        /// make sure that we have 1 byte of size
+        guard data.count >= 1 else { return nil }
+
+        /// get the packet type raw + drop the first byte so we can keep going
+        let packetTypeRaw = data.oneByteValue()
+        data = data.dropFirst(1)
+
+        /// convert to the packet type
+        guard let packetType = PacketType(rawValue: packetTypeRaw) else { return nil }
+        return packetType
+    }
+
 
     public func sendTest(string: String) {
         guard let client else { return }

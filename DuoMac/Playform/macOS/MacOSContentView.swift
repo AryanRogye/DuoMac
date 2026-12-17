@@ -24,6 +24,9 @@ struct MacOSContentView: View {
                     .scaledToFit()
                     .frame(width: 300, height: 300)
             }
+            ForEach(Array(vm.heldKeys), id: \.self) { key in
+                Text(key.name)
+            }
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -73,6 +76,9 @@ final class ViewModel {
     let ciContext = CIContext()
     var image: CGImage?
 
+    /// Keyboard Properties
+    private(set) var heldKeys: Set<KeyboardKey> = []
+
     init() {
         recorder.onScreenFrame = { sample in
             let buffer: CMSampleBuffer = sample.buffer
@@ -85,6 +91,9 @@ final class ViewModel {
 
             let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
             self.image = self.ciContext.createCGImage(ciImage, from: ciImage.extent)
+        }
+        server.onKeys = { keys in
+            self.handleKeyboardState(Set(keys))
         }
     }
 
@@ -124,6 +133,21 @@ final class ViewModel {
             isRecording = false
             self.image = nil
         }
+    }
+
+    func handleKeyboardState(_ incomingKeys: Set<KeyboardKey>) {
+        let pressed = incomingKeys.subtracting(heldKeys)
+        let released = heldKeys.subtracting(incomingKeys)
+
+        for key in pressed {
+            // CGEvent key down
+        }
+
+        for key in released {
+            // CGEvent key up
+        }
+
+        heldKeys = incomingKeys
     }
 }
 

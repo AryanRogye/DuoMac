@@ -12,7 +12,7 @@ extension Data {
         /// make sure that we have 4 bytes of size
         guard self.count >= 4 else { return nil }
 
-        /// get the size of the SPS data which is following the bytes
+        /// get the size of the data which is following the bytes
         /// [Data Size]  [Data We Need]
         ///   4 bytes     whatever data size is
         let size = self.fourByteValue()

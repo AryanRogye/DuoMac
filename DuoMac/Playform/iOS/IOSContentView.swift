@@ -178,7 +178,7 @@ struct IOSContentView: View {
                             y: duoLayout.topKeyboardOffset(for: geo, regions: regions)
                         )
 
-                    KeyboardView(keyboardTheme: keyboardTheme)
+                    KeyboardView(keyboardTheme: keyboardTheme, onUpdateKeys: vm.sendKeyboardToServer)
                         .frame(
                             width: duoLayout.keyboardContentWidth(for: geo),
                             height: duoLayout.keyboardContentHeight(for: geo, regions: regions)
@@ -241,6 +241,10 @@ final class ViewModel {
     init() {
     }
 
+    func sendKeyboardToServer(keys: Set<KeyboardKey>) {
+        client.send(Array(keys))
+    }
+
     func connect() {
         client.onData = { info in
 
@@ -253,6 +257,8 @@ final class ViewModel {
                 self.status = "Enqueue Result: \(result)"
             case .string(let string):
                 self.stringStatus = "Test String: \(string)"
+            case .keyboard:
+                return
             }
         }
 
@@ -260,6 +266,7 @@ final class ViewModel {
             to: URL(string: "ws://192.168.68.131:8089")!
         )
     }
+
 }
 
 #Preview {

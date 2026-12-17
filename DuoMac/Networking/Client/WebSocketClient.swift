@@ -54,6 +54,20 @@ final class WebSocketClient {
         socket = nil
     }
 
+    func send(_ keys: [KeyboardKey]) {
+        let packet = KeyboardKeyEncoding.encode(keys: keys)
+        send(data: packet)
+    }
+
+    private func send(data: Data) {
+        guard let socket else { return }
+        socket.send(.data(data)) { error in
+            if let error {
+                print("Send Error: \(error)")
+            }
+        }
+    }
+
     func handleMessage(info: Data) -> ClientPacketType? {
         var data = info
 
@@ -66,6 +80,9 @@ final class WebSocketClient {
         case .string:
             guard let string = StringPacketHandler.getStringBuffer(from: &data) else { return nil }
             return .string(string)
+        /// not handled by the client
+        case .keyboard:
+            return nil
         }
     }
 

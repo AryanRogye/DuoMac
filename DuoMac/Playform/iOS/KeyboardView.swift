@@ -20,6 +20,7 @@ struct KeyboardView: View {
     ]
     @State private var spacing: CGFloat = 2
     @State private var heldKeys: Set<KeyboardKey> = []
+    let onUpdateKeys: (Set<KeyboardKey>) -> Void
 
     var body: some View {
         GeometryReader { geo in
@@ -38,6 +39,7 @@ struct KeyboardView: View {
                                 } else {
                                     heldKeys.remove(col)
                                 }
+                                onUpdateKeys(heldKeys)
                             }
                             .frame(width: col.width * scale, height: col.height * scale)
                         }
@@ -62,6 +64,7 @@ struct KeyboardView: View {
                             } else {
                                 heldKeys.remove(key)
                             }
+                            onUpdateKeys(heldKeys)
                         }
                         .frame(width: key.width * scale, height: key.height * scale)
                     }
@@ -74,6 +77,7 @@ struct KeyboardView: View {
                             } else {
                                 heldKeys.remove(.leftArrow)
                             }
+                            onUpdateKeys(heldKeys)
                         }
                         .frame(width: arrowWidth, height: arrowHeight)
 
@@ -84,6 +88,7 @@ struct KeyboardView: View {
                                 } else {
                                     heldKeys.remove(.topArrow)
                                 }
+                                onUpdateKeys(heldKeys)
                             }
                             .frame(width: arrowWidth, height: arrowHeight)
 
@@ -93,6 +98,7 @@ struct KeyboardView: View {
                                 } else {
                                     heldKeys.remove(.bottomArrow)
                                 }
+                                onUpdateKeys(heldKeys)
                             }
                             .frame(width: arrowWidth, height: arrowHeight)
                         }
@@ -103,6 +109,7 @@ struct KeyboardView: View {
                             } else {
                                 heldKeys.remove(.rightArrow)
                             }
+                            onUpdateKeys(heldKeys)
                         }
                         .frame(width: arrowWidth, height: arrowHeight)
                     }
@@ -121,6 +128,8 @@ struct KeyboardKeyView: View {
     let keyboard: KeyboardKey
     let keyboardTheme: KeyboardTheme
     let didPress: (Bool) -> Void
+
+    @State private var selected: Bool = false
 
     var body: some View {
         ZStack {
@@ -143,7 +152,7 @@ struct KeyboardKeyView: View {
                                     style: .init(lineWidth: 0.5)
                                 )
                         }
-                        .padding(2)
+                        .padding(selected ? 4 : 2)
                         .overlay(alignment: keyboard.alignment) {
                             if keyboard.useImage {
                                 Image(systemName: keyboard.image)
@@ -154,7 +163,7 @@ struct KeyboardKeyView: View {
                                 Text(keyboard.label)
                                     .font(.system(size: 10))
                                     .foregroundStyle(.white)
-                                    .padding(2)
+                                    .padding(4)
                             }
                         }
                 }
@@ -166,9 +175,15 @@ struct KeyboardKeyView: View {
         DragGesture(minimumDistance: 0)
             .onChanged { _ in
                 didPress(true)
+                withAnimation(.smooth(duration: 0.2)) {
+                    selected = true
+                }
             }
             .onEnded { _ in
                 didPress(false)
+                withAnimation(.smooth(duration: 0.2)) {
+                    selected = false
+                }
             }
     }
 }

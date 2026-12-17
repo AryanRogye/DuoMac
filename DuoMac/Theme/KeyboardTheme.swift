@@ -28,7 +28,7 @@ enum KeyboardTheme {
                     outerKeyBackground: AnyShapeStyle(Color(hex: "#25272C")!),
                     outerKeyStroke: AnyShapeStyle(Color.clear),
                     innerKeyBackground: AnyShapeStyle(Color(hex: "#1A1B1E")!),
-                    innerKeyStroke: AnyShapeStyle(Color.white.opacity(0.5))
+                    innerKeyStroke: AnyShapeStyle(Color.white.opacity(0.05))
                 )
         }
     }

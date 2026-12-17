@@ -5,6 +5,8 @@
 //  Created by Aryan Rogye on 12/16/26.
 //
 
+#if os(iOS)
+
 import SwiftUI
 import AVFoundation
 
@@ -53,3 +55,5 @@ final class VideoView: UIView {
         isOpaque = true
     }
 }
+
+#endif
