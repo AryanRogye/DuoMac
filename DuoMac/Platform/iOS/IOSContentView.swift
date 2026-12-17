@@ -141,6 +141,8 @@ struct IOSContentView: View {
     @State private var isLandscape = false
     @State private var keyboardTheme: KeyboardTheme = .defaultTheme
 
+    @State private var showSettings: Bool = false
+
     private var duoLayout: DuoLayout {
         .init(
             horizontalSizeClass: horizontalSizeClass,
@@ -155,11 +157,11 @@ struct IOSContentView: View {
                 let regions = geo.reservedRegions(kind: .division)
                 ZStack {
                     VideoDisplayView(
-                        synchronizer: vm.synchronizer,
-                        audioRenderer: vm.audioRenderer
+                        synchronizer: vm.avManager.synchronizer,
+                        audioRenderer: vm.avManager.audioManager.audioRenderer
                     ) { videoReceiver, audioReceiver in
-                        vm.videoReceiver = videoReceiver
-                        vm.audioReceiver = audioReceiver
+                        vm.avManager.videoManager.set(receiver: videoReceiver)
+                        vm.avManager.audioManager.set(receiver: audioReceiver)
                     }
 
                     if !vm.isConnected {
@@ -208,8 +210,8 @@ struct IOSContentView: View {
                         )
                         .overlay(alignment: .bottom) {
                             VStack {
-                                Text("Video Status: \(vm.videoStatus)")
-                                Text("Audio Status: \(vm.audioStatus)")
+                                Text("Video Status: \(vm.avManager.videoManager.status)")
+                                Text("Audio Status: \(vm.avManager.audioManager.status)")
                             }
                             .foregroundStyle(.white)
                             .padding(.bottom)
@@ -221,13 +223,10 @@ struct IOSContentView: View {
                 }
             }
         }
-        .task {
-            vm.setupAudio()
-        }
-        .alert(isPresented: $vm.showError) {
+        .alert(isPresented: $vm.avManager.audioManager.showError) {
             Alert(
                 title: Text("Error"),
-                message: Text("\(vm.error, default: "Unknown Error")")
+                message: Text("\(vm.avManager.audioManager.error, default: "Unknown Error")")
             )
         }
         .onGeometryChange(for: Bool.self) { geometry in
@@ -235,8 +234,18 @@ struct IOSContentView: View {
         } action: { isLandscape in
             self.isLandscape = isLandscape
         }
+        .sheet(isPresented: $showSettings) {
+            iOSSettingsView(vm: vm)
+        }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    showSettings = true
+                } label: {
+                    Image(systemName: "gear")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     if vm.isConnected {
                         vm.disconnect()
@@ -256,76 +265,35 @@ struct IOSContentView: View {
 final class ViewModel {
 
     let client = WebSocketClient()
-
-    let audioDecoder = AudioDecoder()
-
-    var videoStatus: String = ""
-    var audioStatus: String = ""
-    var stringStatus: String = ""
-
-    let synchronizer = AVSampleBufferRenderSynchronizer()
-    let audioRenderer = AVSampleBufferAudioRenderer()
-
-    var videoReceiver: AVSampleBufferVideoRenderer.Receiver?
-    var audioReceiver: AVSampleBufferAudioRenderer.Receiver?
-
     var serverError: String? = nil
-    var timeStartAt: CMTime?
-
-    var error: String?
-    var showError: Bool = false
 
     var isConnected: Bool {
         client.isConnected
     }
 
-    private var nextAudioPTS: CMTime?
+    var avManager = AVManager()
 
     init() {
-        self.synchronizer.delaysRateChangeUntilHasSufficientMediaData = false
-
         self.client.onDisconnect = { disconnectStatus in
             self.serverError = disconnectStatus
             self.disconnect()
         }
         self.client.onMessage = { info in
-            guard let videoReceiver = self.videoReceiver else { return }
-            guard let audioReceiver = self.audioReceiver else { return }
             guard let type = info else { return }
 
             switch type {
             case .video(let buffer, let time):
 
-                self.setSynchronizerRate(time)
-
-                let result = videoReceiver.enqueueImmediately(buffer)
-                self.videoStatus = "Video Enqueue Result: \(result) At Time: \(time.formattedTime)"
+                self.avManager.setSynchronizerRate(time)
+                self.avManager.videoManager.enqueue(buffer: buffer, time: time)
 
             case .audio(let audioData, let cookie, let time):
 
-                self.setSynchronizerRate(time)
+                self.avManager.setSynchronizerRate(time)
+                self.avManager.audioManager.enqueue(audioData: audioData, cookie: cookie, time: time)
 
-                guard let pcmBuffer = self.audioDecoder.decode(withCookie: cookie, audio: audioData) else {
-                    return
-                }
-
-                let pts = self.nextAudioPTS ?? time
-
-                self.nextAudioPTS = pts + CMTime(
-                    value: CMTimeValue(pcmBuffer.frameLength),
-                    timescale: CMTimeScale(pcmBuffer.format.sampleRate)
-                )
-
-                guard let sampleBuffer = pcmBuffer.toCMSampleBuffer(at: pts) else {
-                    return
-                }
-
-                let result = audioReceiver.enqueueImmediately(CMReadySampleBuffer(unsafeBuffer: sampleBuffer))
-
-                self.audioStatus = "Audio Enqueue Result: \(result) At Time \(time.formattedTime)"
-
-            case .string(let string):
-                self.stringStatus = "Test String: \(string)"
+            case .string:
+                return
             case .keyboard:
                 return
             }
@@ -334,39 +302,6 @@ final class ViewModel {
 
     func sendKeyboardToServer(keys: Set<KeyboardKey>) {
         client.send(Array(keys))
-    }
-
-    func setSynchronizerRate(_ time: CMTime) {
-        if self.timeStartAt == nil {
-            self.timeStartAt = time
-
-            let hostTime = CMClockGetTime(CMClockGetHostTimeClock())
-
-            let startTime = CMTimeAdd(
-                hostTime,
-                CMTime(value: 100, timescale: 1000)
-            )
-
-            synchronizer.setRate(
-                1.0,
-                time: time,
-                atHostTime: startTime
-            )
-        }
-    }
-
-    func setupAudio() {
-        Task.detached {
-            do {
-                try AVAudioSession.sharedInstance().setCategory(.playback)
-                try AVAudioSession.sharedInstance().setActive(true)
-            } catch {
-                Task { @MainActor in
-                    self.error = error.localizedDescription
-                    self.showError = true
-                }
-            }
-        }
     }
 
     func connect() {
@@ -378,16 +313,9 @@ final class ViewModel {
     }
 
     func disconnect() {
-        self.timeStartAt = nil
-        self.nextAudioPTS = nil
         client.disconnect()
-
-        Task {
-            await videoReceiver?.flush(removingDisplayedImage: true)
-            audioReceiver?.flush()
-        }
+        self.avManager.clearFlags()
     }
-
 }
 
 #Preview {

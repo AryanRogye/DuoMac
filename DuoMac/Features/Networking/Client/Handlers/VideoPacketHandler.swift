@@ -44,7 +44,12 @@ enum VideoPacketHandler {
         }
 
         /// Create the buffer
-        guard let buffer = try? VideoDecoder.createLiveH264SampleBuffer(h264Data: videoData, formatDescription: format) else {
+        guard let buffer = try? VideoDecoder.createLiveH264SampleBuffer(
+            h264Data: videoData,
+            formatDescription: format,
+            displayImmediately: false,
+            withTime: time
+        ) else {
             return nil
         }
 

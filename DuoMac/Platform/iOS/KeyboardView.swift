@@ -160,6 +160,8 @@ struct KeyboardKeyView: View {
                                 Text(keyboard.label)
                                     .font(.system(size: 10))
                                     .foregroundStyle(.white)
+                                    .minimumScaleFactor(0.5)
+                                    .lineLimit(1)
                                     .padding(4)
                             }
                         }
