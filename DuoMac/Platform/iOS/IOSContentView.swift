@@ -134,10 +134,12 @@ enum DuoLayout {
 
 struct IOSContentView: View {
 
-    @State private var vm = ViewModel()
-
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
     @Environment(\.verticalSizeClass) var verticalSizeClass
+
+    @State private var vm = ViewModel()
+    @State private var defaultsManager = DefaultsManager()
+
     @State private var isLandscape = false
     @State private var keyboardTheme: KeyboardTheme = .defaultTheme
 
@@ -208,22 +210,22 @@ struct IOSContentView: View {
                         onUpdateKeys: vm.sendKeyboardToServer,
                         onEvent: vm.sendTrackpadToServer,
                     )
-                        .frame(
-                            width: duoLayout.keyboardContentWidth(for: geo),
-                            height: duoLayout.keyboardContentHeight(for: geo, regions: regions)
-                        )
-                        .overlay(alignment: .bottom) {
-                            VStack {
-                                Text("Video Status: \(vm.avManager.videoManager.status)")
-                                Text("Audio Status: \(vm.avManager.audioManager.status)")
-                            }
-                            .foregroundStyle(.white)
-                            .padding(.bottom)
+                    .frame(
+                        width: duoLayout.keyboardContentWidth(for: geo),
+                        height: duoLayout.keyboardContentHeight(for: geo, regions: regions)
+                    )
+                    .overlay(alignment: .bottom) {
+                        VStack {
+                            Text("Video Status: \(vm.avManager.videoManager.status)")
+                            Text("Audio Status: \(vm.avManager.audioManager.status)")
                         }
-                        .offset(
-                            x: duoLayout.keyboardContentLeadingOffset(for: geo),
-                            y: duoLayout.topKeyboardContentOffset(for: geo, regions: regions)
-                        )
+                        .foregroundStyle(.white)
+                        .padding(.bottom)
+                    }
+                    .offset(
+                        x: duoLayout.keyboardContentLeadingOffset(for: geo),
+                        y: duoLayout.topKeyboardContentOffset(for: geo, regions: regions)
+                    )
                 }
             }
         }
@@ -239,7 +241,7 @@ struct IOSContentView: View {
             self.isLandscape = isLandscape
         }
         .sheet(isPresented: $showSettings) {
-            iOSSettingsView(vm: vm)
+            iOSSettingsView(defaultsManager: defaultsManager)
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {

@@ -11,12 +11,12 @@ import SwiftUI
 
 struct iOSSettingsView: View {
 
-    @Bindable var vm: ViewModel
+    @Bindable var defaultsManager: DefaultsManager
     @State private var pendingDelay: Double = 0
 
     var body: some View {
         Form {
-            MSDelaySettingSlider(vm: vm)
+            MSDelaySettingSlider(defaultsManager: defaultsManager)
         }
         .formStyle(.grouped)
     }

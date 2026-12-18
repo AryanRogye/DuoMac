@@ -10,6 +10,7 @@
 import Foundation
 import CoreMedia
 import AVFoundation
+import Defaults
 
 @Observable
 @MainActor
@@ -28,12 +29,24 @@ final class AVManager {
     var videoManager = VideoManager()
 
     /// Ms Delay
-    var msDelay: Int64 = 100
+    var msDelay: Int64 = Defaults[.msDelay]
+
+    public static let msDelayDidChange = Notification.Name("AVManager.msDelayDidChange")
+    private var msDelayObserver : NSObjectProtocol?
 
     init() {
         /// playback should not start immediately on rate change requests.
         self.synchronizer.delaysRateChangeUntilHasSufficientMediaData = false
-        observeMsDelay()
+        attachAllObservers()
+    }
+
+    @MainActor
+    deinit {
+        func remove(_ observer: NSObjectProtocol) {
+            NotificationCenter.default.removeObserver(observer)
+        }
+
+        if let msDelayObserver { remove(msDelayObserver) }
     }
 
     /// Sets the audios synchronizerRate to 100ms
@@ -56,28 +69,34 @@ final class AVManager {
         }
     }
 
-    // MARK: - Observations
-    private func observeMsDelay() {
-        withObservationTracking {
-            _ = msDelay
-        } onChange: { [weak self] in
-            DispatchQueue.main.async {
-                guard let self else { return }
-
-                self.clearFlags()
-
-                self.observeMsDelay()
-            }
-        }
-
-    }
-
     // MARK: - Helpers
     public func clearFlags() {
         self.timeStartAt = nil
         self.videoManager.clearFlags()
         self.audioManager.clearFlags()
     }
+}
+
+extension AVManager {
+
+    // MARK: - Observations
+    private func attachAllObservers() {
+        if msDelayObserver == nil { observeMsDelay() }
+    }
+
+    private func observeMsDelay() {
+        msDelayObserver = NotificationCenter.default.addObserver(
+            forName: Self.msDelayDidChange,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self else { return }
+            Task { @MainActor in
+                self.clearFlags()
+            }
+        }
+    }
+
 }
 
 #endif

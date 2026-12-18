@@ -11,7 +11,7 @@ import SwiftUI
 
 struct MSDelaySettingSlider: View {
 
-    @Bindable var vm: ViewModel
+    @Bindable var defaultsManager: DefaultsManager
     @State private var pendingDelay: Double = 0
 
     var body: some View {
@@ -23,13 +23,21 @@ struct MSDelaySettingSlider: View {
                 step: 10
             ) { isEditing in
                 if !isEditing {
-                    vm.avManager.msDelay = Int64(pendingDelay)
+                    defaultsManager.msDelay = Int64(pendingDelay)
+                    postDidChange()
                 }
             }
         }
         .onAppear {
-            pendingDelay = Double(vm.avManager.msDelay)
+            pendingDelay = Double(defaultsManager.msDelay)
         }
+    }
+
+    private func postDidChange() {
+        NotificationCenter.default.post(
+            name: AVManager.msDelayDidChange,
+            object: self
+        )
     }
 }
 

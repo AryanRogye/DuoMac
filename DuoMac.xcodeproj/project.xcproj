@@ -14,6 +14,12 @@
     {
       "kind": "local",
       "path": "../SnapCore",
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/sindresorhus/Defaults.git",
+      "version": {
+        "up-to-next-major-version": "9.0.9",
+      },
     },
   ],
   "files": [
@@ -47,6 +53,14 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "product-name": "SnapCoreEngine",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "Defaults",
+          "product-name": "Defaults",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "Defaults",
+          "product-name": "DefaultsMacros",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],
