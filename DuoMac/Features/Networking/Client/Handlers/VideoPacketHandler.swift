@@ -22,13 +22,13 @@ enum VideoPacketHandler {
     public static func getVideoBuffer(from data: inout Data) -> VideoPacketHandlerResult? {
 
         /// SPS Data
-        guard let sps = data.consumeFourByteLengthPrefixedData() else { return nil }
+        guard let sps = data.consumeFourByteLengthAndReturnPayload() else { return nil }
 
         /// PPS Data
-        guard let pps = data.consumeFourByteLengthPrefixedData() else { return nil }
+        guard let pps = data.consumeFourByteLengthAndReturnPayload() else { return nil }
 
         /// CMTime
-        guard let time = data.consumeTwentyFourLengthData()?.dataToCMTime() else { return nil }
+        guard let time = data.consumeTwentyFourBytePayload()?.dataToCMTime() else { return nil }
 
         /// (Rest)
         let videoData = data

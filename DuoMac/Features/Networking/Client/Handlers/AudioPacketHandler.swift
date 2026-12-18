@@ -22,9 +22,9 @@ enum AudioPacketHandler {
 
     public static func getAudioBuffer(from data: inout Data) -> AudioPacketHandlerResult? {
 
-        guard let cookie = data.consumeFourByteLengthPrefixedData() else { return nil }
+        guard let cookie = data.consumeFourByteLengthAndReturnPayload() else { return nil }
 
-        guard let time = data.consumeTwentyFourLengthData()?.dataToCMTime() else { return nil }
+        guard let time = data.consumeTwentyFourBytePayload()?.dataToCMTime() else { return nil }
 
         let audioData = data
 

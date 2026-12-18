@@ -49,6 +49,11 @@ final class WebSocketClient: NSObject, URLSessionWebSocketDelegate {
         send(data: packet)
     }
 
+    func send(_ trackpad: TrackpadEvent) {
+        let packet = TrackpadEncoding.encode(trackpad: trackpad)
+        send(data: packet)
+    }
+
     private func send(data: Data) {
         guard let socket else { return }
         socket.send(.data(data)) { error in
@@ -136,6 +141,9 @@ extension WebSocketClient {
         /// Keyboard not handled by client
         case .keyboard:
             return nil
+        /// Trackpad not handled by client
+        case .trackpad:
+            return nil
         }
     }
 
@@ -149,7 +157,6 @@ extension WebSocketClient {
         webSocketTask: URLSessionWebSocketTask,
         didOpenWithProtocol protocol: String?
     ) {
-        print("urlSession(session:websocketTask:didOpenWithProtocol:")
         self.isConnected = true
     }
 

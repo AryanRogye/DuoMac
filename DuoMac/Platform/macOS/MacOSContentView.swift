@@ -38,6 +38,23 @@ struct MacOSContentView: View {
                     Text(vm.server.isClientConnected ? "True" : "False")
                 }
             }
+            Section("Keys") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    LazyHStack(spacing: 12) {
+                        ForEach(Array(vm.heldKeys), id: \.self) { key in
+                            Text(key.name)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .frame(height: 50)
+                .listRowInsets(.init())
+            }
+            Section("Trackpad") {
+                if let lastTrackpadEvent = vm.lastTrackpadEvent {
+                    Text(lastTrackpadEvent.name)
+                }
+            }
         }
         .formStyle(.grouped)
         .onDisappear {
@@ -114,6 +131,9 @@ final class ViewModel {
     private let keyboardInjector = KeyboardInjector()
     private(set) var heldKeys: Set<KeyboardKey> = []
 
+    /// Trackpad Properties
+    private(set) var lastTrackpadEvent: TrackpadEvent?
+
     init() {
         if !PermissionService.hasAccessibilityPermission {
             PermissionService.requestAccessibilityPermission()
@@ -153,6 +173,9 @@ final class ViewModel {
 
         server.onKeys = { keys in
             self.handleKeyboardState(Set(keys))
+        }
+        server.onTrackpad = { trackpad in
+            self.handleTrackpadState(trackpad)
         }
         server.clientConnectionStatus = { status in
             self.clientState = status
@@ -218,6 +241,10 @@ final class ViewModel {
             heldKeys.insert(key)
             keyboardInjector.keyDown(key.cgEventKey, flags: heldModifierFlags)
         }
+    }
+
+    func handleTrackpadState(_ trackpad: TrackpadEvent) {
+        self.lastTrackpadEvent = trackpad
     }
 
     private var heldModifierFlags: CGEventFlags {

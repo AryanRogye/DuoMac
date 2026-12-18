@@ -19,6 +19,7 @@ enum PacketType: UInt8 {
     case audio = 1
     case string = 2
     case keyboard = 3
+    case trackpad = 4
 
     var label: String {
         switch self {
@@ -30,6 +31,8 @@ enum PacketType: UInt8 {
             "String"
         case .keyboard:
             "Keyboard"
+        case .trackpad:
+            "Trackpad"
         }
     }
 
@@ -39,6 +42,7 @@ enum PacketType: UInt8 {
         case 1: self = .audio
         case 2: self = .string
         case 3: self = .keyboard
+        case 4: self = .trackpad
         default: return nil
         }
     }

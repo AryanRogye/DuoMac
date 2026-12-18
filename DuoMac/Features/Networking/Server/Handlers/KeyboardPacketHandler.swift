@@ -13,7 +13,7 @@ import Foundation
 enum KeyboardPacketHandler {
     public static func getKeys(from data: inout Data) -> [KeyboardKey] {
 
-        let keys = data.consumeOneByteLengthPrefixedData()
+        let keys = data.consumeOneByteCountAndReturnByteArray()
         guard !keys.isEmpty else { return [] }
 
         return keys.compactMap {

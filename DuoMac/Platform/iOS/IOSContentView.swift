@@ -309,7 +309,7 @@ final class ViewModel {
     }
 
     func sendTrackpadToServer(event: TrackpadEvent) {
-        
+        client.send(event)
     }
 
     func connect() {

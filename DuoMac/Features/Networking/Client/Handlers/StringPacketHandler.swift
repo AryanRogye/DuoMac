@@ -14,7 +14,7 @@ enum StringPacketHandler {
     public static func getStringBuffer(from data: inout Data) -> String? {
 
         /// String Data
-        guard let string = data.consumeFourByteLengthPrefixedData() else { return nil }
+        guard let string = data.consumeFourByteLengthAndReturnPayload() else { return nil }
 
         return String(data: string, encoding: .utf8)
     }

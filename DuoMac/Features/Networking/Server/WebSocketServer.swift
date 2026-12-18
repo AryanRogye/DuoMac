@@ -69,6 +69,9 @@ final class WebSocketServer {
     /// Keys that got pressed
     public var onKeys: (([KeyboardKey]) -> Void)?
 
+    /// Trackpad Event That got triggered
+    public var onTrackpad: ((TrackpadEvent) -> Void)?
+
     /// Connection Status
     public var clientConnectionStatus: ((WebSocketClientState) -> Void)?
 
@@ -181,8 +184,6 @@ extension WebSocketServer {
 
         client?.cancel()
         client = nil
-
-        onKeys?([])
     }
 
 }
@@ -279,6 +280,9 @@ extension WebSocketServer {
         case .keyboard:
             let keys = KeyboardPacketHandler.getKeys(from: &data)
             self.onKeys?(keys)
+        case .trackpad:
+            guard let trackpad = TrackpadPacketHandler.getTrackpad(from: &data) else { return }
+            self.onTrackpad?(trackpad)
         }
     }
 

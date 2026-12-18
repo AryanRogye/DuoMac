@@ -1,5 +1,5 @@
 //
-//  Data+consumeOneByteLengthPrefixedData.swift
+//  Data+consumeOneByteCountAndReturnByteArray.swift
 //  DuoMac
 //
 //  Created by Aryan Rogye on 12/16/26.
@@ -8,7 +8,22 @@
 import Foundation
 
 extension Data {
-    public mutating func consumeOneByteLengthPrefixedData() -> [Data.SubSequence] {
+    /// Reads a 1-byte count (N), then consumes and returns
+    /// the following N bytes as individual Data subsequences.
+    ///
+    /// Before:
+    /// [ Count: 3 ][ A ][ B ][ C ][ Remaining Data ]
+    ///    1 byte     1     1     1
+    ///               └─────┬─────┘
+    ///                     ▼
+    ///              Returned: [A, B, C]
+    ///
+    /// After:
+    /// [ Remaining Data ]
+    ///
+    /// Returns an empty array without mutation if insufficient
+    /// bytes are available.
+    public mutating func consumeOneByteCountAndReturnByteArray() -> [Data.SubSequence] {
 
         /// make sure that the first count is there
         guard self.count >= 1 else { return [] }

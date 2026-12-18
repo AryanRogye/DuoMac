@@ -15,7 +15,14 @@ extension Data {
         }
     }
 
-    public func fourByteValue() -> Int {
+    public func fourByteFloat32Value() -> Float32 {
+        let bits = self.prefix(4).withUnsafeBytes {
+            $0.loadUnaligned(as: UInt32.self)
+        }
+        return Float32(bitPattern: UInt32(littleEndian: bits))
+    }
+
+    public func fourByteIntValue() -> Int {
         return self.prefix(4).withUnsafeBytes {
             Int(UInt32(bigEndian: $0.loadUnaligned(as: UInt32.self)))
         }
@@ -23,7 +30,6 @@ extension Data {
 }
 
 extension Data.SubSequence {
-
     public func twentyFourByteCMTime() -> CMTime? {
         guard count >= MemoryLayout<CMTime>.size else { return nil }
         return prefix(24).withUnsafeBytes {
