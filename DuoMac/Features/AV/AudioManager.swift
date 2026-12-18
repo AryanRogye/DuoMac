@@ -5,6 +5,8 @@
 //  Created by Aryan Rogye on 12/17/26.
 //
 
+#if os(iOS)
+
 import Foundation
 import SnapCoreEngine
 import AVFoundation
@@ -81,3 +83,5 @@ final class AudioManager {
         audioReceiver?.flush()
     }
 }
+
+#endif

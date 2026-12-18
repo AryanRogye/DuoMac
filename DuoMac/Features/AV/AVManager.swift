@@ -5,6 +5,8 @@
 //  Created by Aryan Rogye on 12/17/26.
 //
 
+#if os(iOS)
+
 import Foundation
 import CoreMedia
 import AVFoundation
@@ -77,3 +79,5 @@ final class AVManager {
         self.audioManager.clearFlags()
     }
 }
+
+#endif

@@ -203,7 +203,11 @@ struct IOSContentView: View {
                             y: duoLayout.topKeyboardOffset(for: geo, regions: regions)
                         )
 
-                    KeyboardView(keyboardTheme: keyboardTheme, onUpdateKeys: vm.sendKeyboardToServer)
+                    KeyboardView(
+                        keyboardTheme: keyboardTheme,
+                        onUpdateKeys: vm.sendKeyboardToServer,
+                        onEvent: vm.sendTrackpadToServer,
+                    )
                         .frame(
                             width: duoLayout.keyboardContentWidth(for: geo),
                             height: duoLayout.keyboardContentHeight(for: geo, regions: regions)
@@ -302,6 +306,10 @@ final class ViewModel {
 
     func sendKeyboardToServer(keys: Set<KeyboardKey>) {
         client.send(Array(keys))
+    }
+
+    func sendTrackpadToServer(event: TrackpadEvent) {
+        
     }
 
     func connect() {
