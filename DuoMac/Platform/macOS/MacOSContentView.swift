@@ -109,6 +109,7 @@ final class ViewModel {
     let recorder = ScreenRecordService()
     var isRecording: Bool = false
     var recordingTask: Task<Void, Never>?
+    var frame: NSRect?
 
     /// Encoder
     let videoEncoder = VideoEncoder()
@@ -132,6 +133,7 @@ final class ViewModel {
     private(set) var heldKeys: Set<KeyboardKey> = []
 
     /// Trackpad Properties
+    private let trackpadInjector = TrackpadInjector()
     private(set) var lastTrackpadEvent: TrackpadEvent?
 
     init() {
@@ -178,6 +180,12 @@ final class ViewModel {
             self.handleTrackpadState(trackpad)
         }
         server.clientConnectionStatus = { status in
+            switch status {
+            case .failed, .cancelled:
+                self.trackpadInjector.endDrag()
+            default:
+                break
+            }
             self.clientState = status
         }
         server.serverConnectionStatus = { status in
@@ -192,6 +200,9 @@ final class ViewModel {
     /// Recorder Related
     public func start() {
         guard recordingTask == nil else { return }
+
+        guard let frame = NSScreen.screens.first?.frame else { return }
+        self.frame = frame
 
         do {
             try server.start(port: 8089)
@@ -216,6 +227,7 @@ final class ViewModel {
     }
 
     public func stop() {
+        trackpadInjector.endDrag()
         guard recordingTask == nil else { return }
         recordingTask = Task {
             defer { recordingTask = nil }
@@ -244,7 +256,30 @@ final class ViewModel {
     }
 
     func handleTrackpadState(_ trackpad: TrackpadEvent) {
+        guard let frame else { return }
         self.lastTrackpadEvent = trackpad
+
+        switch trackpad {
+
+        case .tap:
+            trackpadInjector.tap(onScreen: frame, count: 1)
+        case .doubleTap:
+            trackpadInjector.tap(onScreen: frame, count: 2)
+        case .rightClick:
+            trackpadInjector.rightClick(onScreen: frame)
+        case .move(let delta):
+            trackpadInjector.move(delta: delta, onScreen: frame)
+        case .scroll(let delta):
+            trackpadInjector.scroll(delta: delta, onScreen: frame)
+        case .pinch(_):
+            break
+        case .dragBegan:
+            trackpadInjector.beginDrag(onScreen: frame)
+        case .dragMoved(let delta):
+            trackpadInjector.drag(delta: delta)
+        case .dragEnded:
+            trackpadInjector.endDrag()
+        }
     }
 
     private var heldModifierFlags: CGEventFlags {

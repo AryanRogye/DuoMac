@@ -253,6 +253,14 @@ extension WebSocketServer {
         client.receiveMessage { [weak self] data, context, isComplete, error in
             if let error {
                 print("Receive error: \(error)")
+                client.cancel()
+                return
+            }
+
+            let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition)
+                as? NWProtocolWebSocket.Metadata
+            if metadata?.opcode == .close {
+                client.cancel()
                 return
             }
 

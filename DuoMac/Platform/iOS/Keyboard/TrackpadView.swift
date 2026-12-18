@@ -34,6 +34,10 @@ struct TrackpadGestureView: UIViewRepresentable {
 
     func updateUIView(_ uiView: UIView, context: Context) {}
 
+    static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
+        coordinator.endDrag()
+    }
+
     func makeCoordinator() -> Coordinator {
         Coordinator(onEvent: onEvent)
     }
@@ -58,6 +62,7 @@ struct TrackpadGestureView: UIViewRepresentable {
     }
 
     final class Coordinator {
+        private var dragLocation: CGPoint?
 
         let onEvent: (TrackpadEvent) -> Void
 
@@ -70,6 +75,34 @@ struct TrackpadGestureView: UIViewRepresentable {
             setupMoveGestures(on: view)
             setupScrollGestures(on: view)
             setupTapGestures(on: view)
+
+            let drag = UILongPressGestureRecognizer(target: self, action: #selector(handleDrag))
+            drag.minimumPressDuration = 0.35
+            view.addGestureRecognizer(drag)
+        }
+
+        @objc private func handleDrag(_ gesture: UILongPressGestureRecognizer) {
+            switch gesture.state {
+            case .began:
+                dragLocation = gesture.location(in: gesture.view)
+                onEvent(.dragBegan)
+                Haptics.impact(.medium)
+            case .changed:
+                guard let previous = dragLocation else { return }
+                let point = gesture.location(in: gesture.view)
+                dragLocation = point
+                onEvent(.dragMoved(CGPoint(x: point.x - previous.x, y: point.y - previous.y)))
+            case .ended, .cancelled, .failed:
+                endDrag()
+            default:
+                break
+            }
+        }
+
+        func endDrag() {
+            guard dragLocation != nil else { return }
+            dragLocation = nil
+            onEvent(.dragEnded)
         }
 
         func setupMoveGestures(on view: UIView) {

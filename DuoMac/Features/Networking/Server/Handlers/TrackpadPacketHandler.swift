@@ -38,11 +38,11 @@ enum TrackpadPacketHandler {
         case .scroll:
             guard let x = data.consumeFourBytesAndReturnFloat32() else { return nil }
             guard let y = data.consumeFourBytesAndReturnFloat32() else{ return nil }
-            return .move(.init(x: CGFloat(x), y: CGFloat(y)))
+            return .scroll(.init(x: CGFloat(x), y: CGFloat(y)))
         case .dragMoved:
             guard let x = data.consumeFourBytesAndReturnFloat32() else { return nil }
             guard let y = data.consumeFourBytesAndReturnFloat32() else{ return nil }
-            return .move(.init(x: CGFloat(x), y: CGFloat(y)))
+            return .dragMoved(.init(x: CGFloat(x), y: CGFloat(y)))
         case .pinch:
             guard let amount = data.consumeFourBytesAndReturnFloat32() else { return nil }
             return .pinch(CGFloat(amount))

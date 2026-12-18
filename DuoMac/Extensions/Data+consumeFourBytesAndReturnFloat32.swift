@@ -12,7 +12,7 @@ extension Data {
         guard self.count >= 4 else { return nil }
 
         let info = self.fourByteFloat32Value()
-        self = self.dropFirst(1)
+        self = self.dropFirst(4)
 
         return info
     }
