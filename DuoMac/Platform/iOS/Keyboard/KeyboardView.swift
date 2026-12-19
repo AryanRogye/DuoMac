@@ -150,6 +150,7 @@ struct KeyboardView: View {
 
                         TrackpadView(keyboardTheme: keyboardTheme, onEvent: onEvent)
                             .frame(width: geo.size.width / 2)
+                            .frame(maxHeight: .infinity)
 
                         VStack {
                             Button{

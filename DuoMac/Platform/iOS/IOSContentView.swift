@@ -94,11 +94,14 @@ enum DuoLayout {
     }
 
     func keyboardContentHeight(for size: GeometryProxy, regions: [ReservedRegion]) -> CGFloat {
-        if let division = regions.first, self == .openPortrait {
-            let keyboard = keyboardHeight(for: size, regions: regions)
-            return keyboard - (division.frame.height / 2)
-        }
-        return 0
+        /// make sure that its openPortrait
+        guard self == .openPortrait else { return 0 }
+
+        /// get keyboard height
+        let keyboard = keyboardHeight(for: size, regions: regions)
+
+        let divisionHeight = regions.first?.frame.height ?? 0
+        return max(0, keyboard - divisionHeight / 2)
     }
 
     init(

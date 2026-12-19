@@ -11,13 +11,46 @@ import SwiftUI
 struct DuoMacApp: App {
     var body: some Scene {
         WindowGroup {
+            #if os(macOS)
             NavigationStack {
-                #if os(macOS)
                 MacOSContentView()
-                #elseif os(iOS)
-                IOSContentView()
-                #endif
             }
+            #elseif os(iOS)
+            iOSRootView()
+                .ignoresSafeArea(.container)
+            #endif
         }
     }
 }
+
+#if os(iOS)
+struct iOSRootView: UIViewControllerRepresentable {
+
+    func makeUIViewController(context: Context) -> DuoMacHostingController {
+        print("Called MakeUIViewController")
+        return DuoMacHostingController(
+            rootView: AnyView(NavigationStack { IOSContentView() })
+        )
+    }
+
+    func updateUIViewController(
+        _ uiViewController: DuoMacHostingController,
+        context: Context
+    ) {}
+}
+
+private protocol DuoMacRootHosting: AnyObject {}
+
+final class DuoMacHostingController: UIHostingController<AnyView>, DuoMacRootHosting {
+    override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .bottom }
+    override var childForScreenEdgesDeferringSystemGestures: UIViewController? { nil }
+
+    override init(rootView: AnyView) {
+        super.init(rootView: rootView)
+    }
+
+    @MainActor @preconcurrency required dynamic init?(coder aDecoder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+#endif

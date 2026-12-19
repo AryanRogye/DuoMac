@@ -92,6 +92,7 @@ extension AVManager {
         ) { [weak self] _ in
             guard let self else { return }
             Task { @MainActor in
+                self.msDelay = Defaults[.msDelay]
                 self.clearFlags()
             }
         }
