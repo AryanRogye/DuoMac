@@ -11,6 +11,7 @@ import SwiftUI
 
 struct KeyboardView: View {
 
+    @Bindable var defaultsManager: DefaultsManager
     let keyboardTheme: KeyboardTheme
 
     let rows: [[KeyboardKey]] = [
@@ -20,10 +21,13 @@ struct KeyboardView: View {
         homeRow,
         shiftRow
     ]
+
     @State private var spacing: CGFloat = 2
     @State private var heldKeys: Set<KeyboardKey> = []
     let onUpdateKeys: (Set<KeyboardKey>) -> Void
     let onEvent: (TrackpadEvent) -> Void
+
+    @State private var showKeyboardSettings = false
 
     var body: some View {
         GeometryReader { geo in
@@ -44,7 +48,7 @@ struct KeyboardView: View {
                                 }
                                 onUpdateKeys(heldKeys)
                             }
-                            .frame(width: col.width * scale, height: col.height * scale)
+                            .frame(width: col.width * scale, height: defaultsManager.keyHeight * scale)
                         }
                     }
                 }
@@ -58,7 +62,7 @@ struct KeyboardView: View {
                     )
 
                     let arrowWidth = 476 * scale
-                    let arrowHeight = max(0, (462 * scale - spacing) / 2)
+                    let arrowHeight = max(0, (defaultsManager.keyHeight * scale - spacing) / 2)
 
                     ForEach(bottomRow, id: \.self) { key in
                         KeyboardKeyView(keyboard: key, keyboardTheme: keyboardTheme) { isHolding in
@@ -69,7 +73,7 @@ struct KeyboardView: View {
                             }
                             onUpdateKeys(heldKeys)
                         }
-                        .frame(width: key.width * scale, height: key.height * scale)
+                        .frame(width: key.width * scale, height: defaultsManager.keyHeight * scale)
                     }
 
                     /// arrow buttons
@@ -117,13 +121,49 @@ struct KeyboardView: View {
                         .frame(width: arrowWidth, height: arrowHeight)
                     }
                 }
-                HStack {
-                    Spacer()
+                if showKeyboardSettings {
+                    HStack {
+                        Spacer()
 
-                    TrackpadView(keyboardTheme: keyboardTheme, onEvent: onEvent)
-                        .frame(width: geo.size.width / 2)
+                        Button {
+                            withAnimation(.spring) {
+                                showKeyboardSettings = false
+                            }
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(.black)
+                    .transition(.move(edge: .bottom))
+                } else {
+                    HStack(spacing: 0) {
+                        VStack {
+                            KeyboardButton(theme: keyboardTheme, label: "Keyboard Settings") {
+                                withAnimation(.spring) {
+                                    showKeyboardSettings = true
+                                }
+                            }
+                        }
+                        .frame(width: (geo.size.width / 2) / 2)
+                        .frame(maxHeight: .infinity, alignment: .top)
 
-                    Spacer()
+                        TrackpadView(keyboardTheme: keyboardTheme, onEvent: onEvent)
+                            .frame(width: geo.size.width / 2)
+
+                        VStack {
+                            Button{
+                                withAnimation(.spring) {
+                                    showKeyboardSettings = true
+                                }
+                            } label: {
+                                Text("HERE")
+                            }
+                        }
+                        .frame(width: (geo.size.width / 2) / 2)
+                        .frame(maxHeight: .infinity, alignment: .top)
+                    }
+                    .transition(.move(edge: .bottom))
                 }
             }
         }
@@ -136,6 +176,13 @@ private func scale(for keys: [KeyboardKey], spacing: CGFloat, availableWidth: CG
 
     guard availableWidth.isFinite, totalKeyWidth > 0 else { return 0 }
     return max(0, availableWidth - totalSpacing) / totalKeyWidth
+}
+
+#Preview {
+    ZStack {
+        KeyboardBackgroundView(keyboardTheme: .defaultTheme)
+        KeyboardView(defaultsManager: DefaultsManager(), keyboardTheme: .defaultTheme, onUpdateKeys: { _ in }, onEvent: { _ in })
+    }
 }
 
 #endif

@@ -21,4 +21,9 @@ final class DefaultsManager {
             Defaults[.msDelay] = msDelay
         }
     }
+    var keyHeight: CGFloat = Defaults[.keyHeight] {
+        didSet {
+            Defaults[.keyHeight] = keyHeight
+        }
+    }
 }

@@ -206,6 +206,7 @@ struct IOSContentView: View {
                         )
 
                     KeyboardView(
+                        defaultsManager: defaultsManager,
                         keyboardTheme: keyboardTheme,
                         onUpdateKeys: vm.sendKeyboardToServer,
                         onEvent: vm.sendTrackpadToServer,
