@@ -147,6 +147,7 @@ struct IOSContentView: View {
     @State private var keyboardTheme: KeyboardTheme = .defaultTheme
 
     @State private var showSettings: Bool = false
+    @State private var showLatency: Bool = false
 
     private var duoLayout: DuoLayout {
         .init(
@@ -185,7 +186,16 @@ struct IOSContentView: View {
                         }
                         .multilineTextAlignment(.center)
                         .padding(.horizontal)
-
+                    }
+                    if showLatency {
+                        VStack {
+                            HStack {
+                                Spacer()
+                                LatencyView(vm: vm)
+                                    .offset(y: geo.safeAreaInsets.top)
+                            }
+                            Spacer()
+                        }
                     }
                 }
                 .frame(
@@ -210,6 +220,7 @@ struct IOSContentView: View {
 
                     KeyboardView(
                         defaultsManager: defaultsManager,
+                        showLatency: $showLatency,
                         keyboardTheme: keyboardTheme,
                         onUpdateKeys: vm.sendKeyboardToServer,
                         onEvent: vm.sendTrackpadToServer,
@@ -218,14 +229,6 @@ struct IOSContentView: View {
                         width: duoLayout.keyboardContentWidth(for: geo),
                         height: duoLayout.keyboardContentHeight(for: geo, regions: regions)
                     )
-                    .overlay(alignment: .bottom) {
-                        VStack {
-                            Text("Video Status: \(vm.avManager.videoManager.status)")
-                            Text("Audio Status: \(vm.avManager.audioManager.status)")
-                        }
-                        .foregroundStyle(.white)
-                        .padding(.bottom)
-                    }
                     .offset(
                         x: duoLayout.keyboardContentLeadingOffset(for: geo),
                         y: duoLayout.topKeyboardContentOffset(for: geo, regions: regions)
@@ -248,6 +251,15 @@ struct IOSContentView: View {
             iOSSettingsView(defaultsManager: defaultsManager)
         }
         .toolbar {
+            if duoLayout == .closedPortrait || duoLayout == .closedLandscape || duoLayout == .openLandscape {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        showLatency.toggle()
+                    } label: {
+                        Image(systemName: "chart.xyaxis.line")
+                    }
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     showSettings = true
@@ -283,6 +295,9 @@ final class ViewModel {
 
     var avManager = AVManager()
 
+    var videoLatency: [LatencySample] = []
+    var audioLatency: [LatencySample] = []
+
     init() {
         self.client.onDisconnect = { disconnectStatus in
             self.serverError = disconnectStatus
@@ -294,13 +309,37 @@ final class ViewModel {
             switch type {
             case .video(let buffer, let time):
 
+                let receivedLatency = self.latency(sentTime: time)
                 self.avManager.setSynchronizerRate(time)
                 self.avManager.videoManager.enqueue(buffer: buffer, time: time)
+                let decodedLatency = self.latency(sentTime: time)
+
+                Task { @MainActor in
+                    self.appendVideoLatency(
+                        sample: LatencySample(
+                            timestamp: .now,
+                            receivedLatency: receivedLatency,
+                            decodedLatency: decodedLatency
+                        )
+                    )
+                }
 
             case .audio(let audioData, let cookie, let time):
 
+                let receivedLatency = self.latency(sentTime: time)
                 self.avManager.setSynchronizerRate(time)
                 self.avManager.audioManager.enqueue(audioData: audioData, cookie: cookie, time: time)
+                let decodedLatency = self.latency(sentTime: time)
+
+                Task { @MainActor in
+                    self.appendAudioLatency(
+                        sample: LatencySample(
+                            timestamp: .now,
+                            receivedLatency: receivedLatency,
+                            decodedLatency: decodedLatency
+                        )
+                    )
+                }
 
             case .string:
                 return
@@ -308,6 +347,33 @@ final class ViewModel {
                 return
             }
         }
+    }
+
+    private let window: TimeInterval = 10
+
+    private func appendVideoLatency(sample: LatencySample) {
+        videoLatency.append(sample)
+        let cutoff = sample.timestamp.addingTimeInterval(-window)
+        videoLatency.removeAll { $0.timestamp < cutoff }
+    }
+
+    private func appendAudioLatency(sample: LatencySample) {
+        audioLatency.append(sample)
+        let cutoff = sample.timestamp.addingTimeInterval(-window)
+        audioLatency.removeAll { $0.timestamp < cutoff }
+    }
+
+    private func latency(sentTime: CMTime) -> Double {
+        let now = CMTime(
+            seconds: Date().timeIntervalSince1970,
+            preferredTimescale: 1_000_000
+        )
+
+        /// time will most likely be ahead than now
+        let diff = now - sentTime
+        let milliseconds = diff.seconds * 1000
+
+        return milliseconds
     }
 
     func sendKeyboardToServer(keys: Set<KeyboardKey>) {

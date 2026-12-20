@@ -12,7 +12,10 @@ import SwiftUI
 struct KeyboardView: View {
 
     @Bindable var defaultsManager: DefaultsManager
+    @Binding var showLatency: Bool
     let keyboardTheme: KeyboardTheme
+    let onUpdateKeys: (Set<KeyboardKey>) -> Void
+    let onEvent: (TrackpadEvent) -> Void
 
     let rows: [[KeyboardKey]] = [
         functionRow,
@@ -24,8 +27,6 @@ struct KeyboardView: View {
 
     @State private var spacing: CGFloat = 2
     @State private var heldKeys: Set<KeyboardKey> = []
-    let onUpdateKeys: (Set<KeyboardKey>) -> Void
-    let onEvent: (TrackpadEvent) -> Void
 
     @State private var showKeyboardSettings = false
 
@@ -122,44 +123,30 @@ struct KeyboardView: View {
                     }
                 }
                 if showKeyboardSettings {
-                    HStack {
-                        Spacer()
-
-                        Button {
-                            withAnimation(.spring) {
-                                showKeyboardSettings = false
-                            }
-                        } label: {
-                            Image(systemName: "xmark")
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .background(.black)
+                    KeyboardSettings(
+                        defaultsManager: defaultsManager,
+                        showKeyboardSettings: $showKeyboardSettings
+                    )
                     .transition(.move(edge: .bottom))
                 } else {
                     HStack(spacing: 0) {
-                        VStack {
-                            KeyboardButton(theme: keyboardTheme, label: "Keyboard Settings") {
-                                withAnimation(.spring) {
-                                    showKeyboardSettings = true
-                                }
-                            }
-                        }
+                        TrackpadLeftControls(
+                            showKeyboardSettings: $showKeyboardSettings,
+                            showLatency: $showLatency,
+                            keyboardTheme: keyboardTheme
+                        )
                         .frame(width: (geo.size.width / 2) / 2)
                         .frame(maxHeight: .infinity, alignment: .top)
 
-                        TrackpadView(keyboardTheme: keyboardTheme, onEvent: onEvent)
-                            .frame(width: geo.size.width / 2)
-                            .frame(maxHeight: .infinity)
+                        TrackpadView(
+                            defaultsManager: defaultsManager,
+                            keyboardTheme: keyboardTheme,
+                            onEvent: onEvent
+                        )
+                        .frame(width: geo.size.width / 2)
+                        .frame(maxHeight: .infinity)
 
                         VStack {
-                            Button{
-                                withAnimation(.spring) {
-                                    showKeyboardSettings = true
-                                }
-                            } label: {
-                                Text("HERE")
-                            }
                         }
                         .frame(width: (geo.size.width / 2) / 2)
                         .frame(maxHeight: .infinity, alignment: .top)
@@ -182,7 +169,12 @@ private func scale(for keys: [KeyboardKey], spacing: CGFloat, availableWidth: CG
 #Preview {
     ZStack {
         KeyboardBackgroundView(keyboardTheme: .defaultTheme)
-        KeyboardView(defaultsManager: DefaultsManager(), keyboardTheme: .defaultTheme, onUpdateKeys: { _ in }, onEvent: { _ in })
+        KeyboardView(
+            defaultsManager: DefaultsManager(),
+            showLatency: .constant(false),
+            keyboardTheme: .defaultTheme,
+            onUpdateKeys: { _ in }, onEvent: { _ in }
+        )
     }
 }
 

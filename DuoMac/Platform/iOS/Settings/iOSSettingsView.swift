@@ -17,6 +17,10 @@ struct iOSSettingsView: View {
     var body: some View {
         Form {
             MSDelaySettingSlider(defaultsManager: defaultsManager)
+
+            Section("Gestures") {
+                TrackpadMultiplierSlider(defaultsManager: defaultsManager)
+            }
         }
         .formStyle(.grouped)
     }

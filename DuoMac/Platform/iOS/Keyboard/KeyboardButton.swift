@@ -19,7 +19,7 @@ struct KeyboardButton: View {
                 .font(.system(size: 10))
                 .foregroundStyle(.white.opacity(0.8))
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 4)
+                .padding(.vertical, 6)
                 .background {
                     RoundedRectangle(cornerRadius: 5)
                         .fill(theme.keyboardStyle.innerKeyBackground)

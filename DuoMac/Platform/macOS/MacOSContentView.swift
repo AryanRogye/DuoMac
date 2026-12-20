@@ -145,7 +145,10 @@ final class ViewModel {
             guard sample.shouldAppend,
                   let pixelBuffer = CMSampleBufferGetImageBuffer(sample.buffer) else { return }
 
-            let now = CMClock.hostTimeClock.time
+            let now = CMTime(
+                seconds: Date().timeIntervalSince1970,
+                preferredTimescale: 1_000_000
+            )
 
             self.videoEncoder.encode(sampleBuffer: buffer) { data, formatDescription in
                 self.server.sendVideo(data, formatDescription: formatDescription, withTime: now)
@@ -163,7 +166,11 @@ final class ViewModel {
                 return
             }
 
-            let now = CMClock.hostTimeClock.time
+            let now = CMTime(
+                seconds: Date().timeIntervalSince1970,
+                preferredTimescale: 1_000_000
+            )
+
             guard let (data, cookie) = self.audioEncoder.encode(
                 buffer,
                 usingFormat: format

@@ -12,15 +12,20 @@ import UIKit.UIGestureRecognizerSubclass
 
 struct TrackpadView: View {
 
+    @Bindable var defaultsManager: DefaultsManager
     let keyboardTheme: KeyboardTheme
     let onEvent: (TrackpadEvent) -> Void
 
     var body: some View {
-        TrackpadGestureView(onEvent: onEvent)
+        TrackpadGestureView(
+            defaultsManager: defaultsManager,
+            onEvent: onEvent
+        )
     }
 }
 
 struct TrackpadGestureView: UIViewRepresentable {
+    let defaultsManager: DefaultsManager
     let onEvent: (TrackpadEvent) -> Void
 
     func makeUIView(context: Context) -> UIView {
@@ -32,14 +37,19 @@ struct TrackpadGestureView: UIViewRepresentable {
         return view
     }
 
-    func updateUIView(_ uiView: UIView, context: Context) {}
+    func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.trackpadMultiplier = defaultsManager.trackpadMultiplier
+    }
 
     static func dismantleUIView(_ uiView: UIView, coordinator: Coordinator) {
         coordinator.endDrag()
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onEvent: onEvent)
+        Coordinator(
+            trackpadMultiplier: defaultsManager.trackpadMultiplier,
+            onEvent: onEvent
+        )
     }
 
     private final class CursorPan: UIPanGestureRecognizer {
@@ -62,11 +72,14 @@ struct TrackpadGestureView: UIViewRepresentable {
     }
 
     final class Coordinator {
+
+        public var trackpadMultiplier: CGFloat
         private var dragLocation: CGPoint?
 
         let onEvent: (TrackpadEvent) -> Void
 
-        init(onEvent: @escaping (TrackpadEvent) -> Void) {
+        init(trackpadMultiplier: CGFloat, onEvent: @escaping (TrackpadEvent) -> Void) {
+            self.trackpadMultiplier = trackpadMultiplier
             self.onEvent = onEvent
         }
 
@@ -117,10 +130,17 @@ struct TrackpadGestureView: UIViewRepresentable {
 
         @objc
         private func handleMove(_ gesture: UIPanGestureRecognizer) {
+            let multiplier = CGFloat(trackpadMultiplier)
             let delta = gesture.translation(in: gesture.view)
+
             gesture.setTranslation(.zero, in: gesture.view)
 
-            onEvent(.move(delta))
+            let adjusted = CGPoint(
+                x: delta.x * multiplier,
+                y: delta.y * multiplier
+            )
+
+            onEvent(.move(adjusted))
         }
 
         func setupScrollGestures(on view: UIView) {
